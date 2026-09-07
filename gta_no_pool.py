@@ -25,7 +25,7 @@ ACTION_DIM  = 14
 MAX_SEQ     = 24
 
 # Scaling factors from training (normalise raw mouse deltas / scroll)
-DX_SCALE, DY_SCALE, SCROLL_SCALE = 1/84.0880, 1/12.7090, 1/5.0
+DX_SCALE, DY_SCALE, SCROLL_SCALE = 1, 1, 1
 
 # Checkpoint file (adjust path if needed)
 CKPT_PATH = 'gta_streetjepa_FINAL_step_30k_0_4940.pt'
@@ -322,10 +322,12 @@ class WorldModelDecoder_GUI:
 
         self._sep(sidebar)
 
-        # D‑pad buttons (replaces joystick)
-        tk.Label(sidebar, text="D-pad (mouse deltas)", bg=PANEL, fg=DIM,
+        # Mouse-delta keys (IJKL)
+        tk.Label(sidebar, text="Mouse delta keys (I/J/K/L)", bg=PANEL, fg=DIM,
                  font=('Arial', 9)).pack(anchor='w', pady=(8, 4), **P)
-        self._build_dpad(sidebar)
+        hint = tk.Label(sidebar, text="I=up  J=left  K=down  L=right",
+                         bg=PANEL, fg=DIM, font=('Arial', 8))
+        hint.pack(anchor='w', padx=12)
 
         self._sep(sidebar)
 
@@ -382,33 +384,6 @@ class WorldModelDecoder_GUI:
         self.root.bind('<ButtonPress-3>', lambda e: self._set_key('rmb', 1.0))
         self.root.bind('<ButtonRelease-3>', lambda e: self._set_key('rmb', 0.0))
         self.root.bind('<MouseWheel>', lambda e: setattr(self, 'scroll', self.scroll + e.delta/120.0 * 0.5))
-
-    # ── D‑pad buttons ──────────────────────────────────────────────────
-    def _build_dpad(self, parent):
-        f = tk.Frame(parent, bg=PANEL)
-        f.pack(pady=4)
-        bs = dict(bg=CARD, fg=BRIGHT, relief='flat', bd=0,
-                  font=('Arial', 13), width=3, height=1, cursor='hand2')
-        def mb(sym, dx, dy, r, c):
-            b = tk.Button(f, text=sym, **bs)
-            b.grid(row=r, column=c, padx=2, pady=2, ipadx=6, ipady=4)
-            b.bind('<ButtonPress-1>',   lambda e, dx=dx, dy=dy: self._dpad_press(dx, dy))
-            b.bind('<ButtonRelease-1>', lambda e: self._dpad_release())
-            b.bind('<Enter>', lambda e: b.configure(bg='#383838'))
-            b.bind('<Leave>', lambda e: b.configure(bg=CARD))
-        mb('▲',  0,  1, 0, 1)
-        mb('◀', -1,  0, 1, 0)
-        tk.Label(f, bg=CARD, width=3, height=1).grid(row=1, column=1, padx=2, pady=2, ipadx=6, ipady=4)
-        mb('▶',  1,  0, 1, 2)
-        mb('▼',  0, -1, 2, 1)
-
-    def _dpad_press(self, dx, dy):
-        self.mouse_dx = dx
-        self.mouse_dy = dy
-
-    def _dpad_release(self):
-        self.mouse_dx = 0.0
-        self.mouse_dy = 0.0
 
     # ── Helpers ────────────────────────────────────────────────────────
     def _sep(self, parent):
@@ -486,6 +461,15 @@ class WorldModelDecoder_GUI:
                    'space':'space','return':'enter','tab':'tab'}
         if key in mapping:
             self._set_key(mapping[key], 1.0)
+        # IJKL -> mouse delta (replaces the old d-pad)
+        elif key == 'i':
+            self.mouse_dy = 1.0
+        elif key == 'k':
+            self.mouse_dy = -1.0
+        elif key == 'j':
+            self.mouse_dx = -1.0
+        elif key == 'l':
+            self.mouse_dx = 1.0
 
     def _on_key_release(self, event):
         key = event.keysym.lower()
@@ -493,6 +477,11 @@ class WorldModelDecoder_GUI:
                    'space':'space','return':'enter','tab':'tab'}
         if key in mapping:
             self._set_key(mapping[key], 0.0)
+        # IJKL -> mouse delta release
+        elif key in ('i', 'k'):
+            self.mouse_dy = 0.0
+        elif key in ('j', 'l'):
+            self.mouse_dx = 0.0
 
     # ------------------------------------------------------------------
     # Recording
@@ -611,7 +600,7 @@ class WorldModelDecoder_GUI:
         self.latent_history = seed_emb.unsqueeze(1)   # [1,1,576,1024]
         self.step_count = 0
         self.is_running = True
-        self._status("Go! Use D-pad, keys, and scroll to explore.")
+        self._status("Go! Use I/J/K/L, other keys, and scroll to explore.")
 
         # Render first frame
         self._render_frame(seed_emb.squeeze(0))
